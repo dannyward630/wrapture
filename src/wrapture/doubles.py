@@ -131,7 +131,7 @@ def _stand_in(kind: str, outcome: _Outcome) -> Callable[..., Any]:
     return async_generator_stand_in
 
 
-class StubCallable(ObservedCallable):
+class StubCallable(ObservedCallable[..., Any]):
     """The stand-in stub() returns and every mock() method is.
 
     An ObservedCallable whose target delivers a configured outcome

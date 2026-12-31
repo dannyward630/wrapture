@@ -39,7 +39,7 @@ import time
 import warnings
 import weakref
 from collections.abc import Callable, Mapping
-from typing import Any, cast, overload
+from typing import Any, Self, cast, overload
 
 from wrapt import BoundFunctionWrapper, FunctionWrapper, wrapper_chain
 
@@ -128,7 +128,7 @@ def _describe(fn: Any) -> str:
 # Every observed() proxy still alive, for find_bindings(). Weak, since a
 # proxy the caller has dropped observes nothing.
 
-_observed_callables: weakref.WeakSet[ObservedCallable] = weakref.WeakSet()
+_observed_callables: weakref.WeakSet[ObservedCallable[..., Any]] = weakref.WeakSet()
 
 
 class BoundObservedCallable(
@@ -144,10 +144,10 @@ class BoundObservedCallable(
     """
 
 
-class ObservedCallable(
+class ObservedCallable[**P, R](
     ConventionOverrideMixin,
     SignatureOverrideMixin,
-    FunctionWrapper[Any, Any],
+    FunctionWrapper[P, R],
 ):
     """The recording proxy observed() returns.
 
@@ -161,7 +161,7 @@ class ObservedCallable(
 
     def __init__(
         self,
-        wrapped: Callable[..., Any],
+        wrapped: Callable[P, R],
         *,
         path: str,
         label: str | Resolver | None,
@@ -301,13 +301,13 @@ class ObservedCallable(
 
         return self._self_suspended
 
-    def suspend(self) -> ObservedCallable:
+    def suspend(self) -> Self:
         """Make the proxy inert without unwrapping it. Returns self."""
 
         self._self_suspended = True
         return self
 
-    def resume(self) -> ObservedCallable:
+    def resume(self) -> Self:
         """Reactivate a suspended proxy. Returns self."""
 
         self._self_suspended = False
@@ -558,8 +558,8 @@ class ObservedCallable(
 
 
 @overload
-def observed(
-    fn: Callable[..., Any],
+def observed[**P, R](
+    fn: Callable[P, R],
     *,
     label: str | Resolver | None = None,
     capture: CapturePolicy | str | None = None,
@@ -571,11 +571,11 @@ def observed(
     leaf: bool = False,
     category: str | Resolver | None = None,
     data: Mapping[str, Any] | Resolver | None = None,
-) -> ObservedCallable: ...
+) -> ObservedCallable[P, R]: ...
 
 
 @overload
-def observed(
+def observed[**P, R](
     fn: None = None,
     *,
     label: str | Resolver | None = None,
@@ -588,7 +588,7 @@ def observed(
     leaf: bool = False,
     category: str | Resolver | None = None,
     data: Mapping[str, Any] | Resolver | None = None,
-) -> Callable[[Callable[..., Any]], ObservedCallable]: ...
+) -> Callable[[Callable[P, R]], ObservedCallable[P, R]]: ...
 
 
 def observed(
@@ -604,7 +604,10 @@ def observed(
     leaf: bool = False,
     category: str | Resolver | None = None,
     data: Mapping[str, Any] | Resolver | None = None,
-) -> ObservedCallable | Callable[[Callable[..., Any]], ObservedCallable]:
+) -> (
+    ObservedCallable[..., Any]
+    | Callable[[Callable[..., Any]], ObservedCallable[..., Any]]
+):
     """Wrap a bare callable so its calls record, wherever it ends up.
 
     For callables no binding can reach because they live at no
@@ -675,7 +678,7 @@ def observed(
 
     if fn is None:
 
-        def apply(target: Callable[..., Any]) -> ObservedCallable:
+        def apply(target: Callable[..., Any]) -> ObservedCallable[..., Any]:
             return observed(
                 target,
                 label=label,
@@ -735,7 +738,7 @@ def observed(
 
     for layer in wrapper_chain(fn):
         if isinstance(layer, ObservedCallable) and layer._self_display == identity:
-            return cast(ObservedCallable, fn)
+            return cast(ObservedCallable[..., Any], fn)
 
     return ObservedCallable(
         fn,

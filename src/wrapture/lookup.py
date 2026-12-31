@@ -29,7 +29,7 @@ from .observed import ObservedCallable, _observed_callables
 # What a lookup hands back: a binding, or an observed() proxy, which
 # records and asserts the same way but owns no location.
 
-Observer = Binding | ObservedCallable
+Observer = Binding | ObservedCallable[..., Any]
 
 
 def _display(observer: Observer) -> str:

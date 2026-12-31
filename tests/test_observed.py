@@ -3,7 +3,7 @@
 import functools
 import inspect
 from collections.abc import Iterator
-from typing import Any
+from typing import TYPE_CHECKING, Any, assert_type
 
 import pytest
 
@@ -77,6 +77,36 @@ def test_the_factory_form_captures_the_function_below() -> None:
     assert event.label == "quiet greeter"
     assert event.arguments is not None
     assert event.arguments["name"] != "secret"
+
+
+def test_decorators_preserve_function_and_method_signatures() -> None:
+    class Client:
+        @observed
+        def bare(self, name: str) -> str:
+            return name
+
+        @observed(label="client.labelled")
+        def labelled(self, *, count: int) -> int:
+            return count
+
+    @observed
+    def bare_function(name: str) -> str:
+        return name
+
+    @observed(label="function")
+    def labelled_function(*, count: int) -> int:
+        return count
+
+    client = Client()
+    assert assert_type(client.bare("hello"), str) == "hello"
+    assert assert_type(client.labelled(count=3), int) == 3
+    assert assert_type(bare_function("hello"), str) == "hello"
+    assert assert_type(labelled_function(count=3), int) == 3
+    assert bare_function.suspend() is bare_function
+
+    if TYPE_CHECKING:
+        client.bare(1)  # type: ignore[arg-type]
+        labelled_function(other=3)  # type: ignore[call-arg]
 
 
 def test_the_factory_form_options_apply() -> None:
